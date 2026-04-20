@@ -1,0 +1,64 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# C extensions
+*.so
+
+# Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Environment
+.env
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Local configuration
+.vscode/
+.idea/
+*.swp
+
+# Project-specific ignores
+# Ignore model weight files but keep the directory
+models/*
+!models/.keep
+
+# Ignore user-specific data/videos but keep the directory
+data/*
+!data/.keep
+!data/sample.csv
+
+# Ignore output artifacts, predictions, analysis, etc.
+output/*
+!output/.keep
+
+# Frontend / UI generated and module files
+ui/node_modules/
+ui/dist/
+ui/.env.local
+ui/.env.*.local
+ui/npm-debug.log*
+ui/yarn-debug.log*
+ui/yarn-error.log*

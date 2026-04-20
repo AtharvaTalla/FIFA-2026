@@ -1,0 +1,585 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Tactical Analyst — FIFA 2026</title>
+  <meta name="description" content="Multi-Agent AI Football Analysis Dashboard" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg-primary: #0a0e1a;
+      --bg-secondary: #111827;
+      --bg-panel: rgba(17, 24, 39, 0.8);
+      --bg-card: rgba(30, 41, 59, 0.6);
+      --border: rgba(99, 102, 241, 0.15);
+      --border-hover: rgba(99, 102, 241, 0.35);
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent: #6366f1;
+      --accent-glow: rgba(99, 102, 241, 0.3);
+      --green: #22c55e;
+      --yellow: #eab308;
+      --orange: #f97316;
+      --red: #ef4444;
+      --radius: 12px;
+      --radius-sm: 8px;
+      --transition: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+      --font: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.6;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app { max-width: 1600px; margin: 0 auto; padding: 16px; }
+
+    /* ── Header ─────────────────────────────── */
+    .app-header {
+      display: flex; align-items: center; gap: 20px;
+      padding: 16px 24px;
+      background: var(--bg-panel); border: 1px solid var(--border);
+      border-radius: var(--radius); backdrop-filter: blur(16px);
+      margin-bottom: 16px; flex-wrap: wrap;
+    }
+    .header-brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon { font-size: 1.8rem; filter: drop-shadow(0 0 8px var(--accent-glow)); }
+    .app-header h1 {
+      font-size: 1.2rem; font-weight: 700;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6, #a78bfa);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .subtitle { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .header-controls { display: flex; gap: 8px; margin-left: auto; }
+    .video-input {
+      padding: 8px 14px; background: var(--bg-secondary); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); color: var(--text-primary); font-family: var(--font);
+      font-size: 0.85rem; width: 260px; outline: none; transition: border-color var(--transition);
+    }
+    .video-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+    .analyze-btn {
+      padding: 8px 22px; background: linear-gradient(135deg, #6366f1, #7c3aed);
+      border: none; border-radius: var(--radius-sm); color: white; font-family: var(--font);
+      font-weight: 600; font-size: 0.85rem; cursor: pointer; transition: all var(--transition);
+    }
+    .analyze-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(99,102,241,.4); }
+    .analyze-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .job-tag {
+      font-size: 0.72rem; color: var(--accent); background: rgba(99,102,241,0.1);
+      padding: 4px 12px; border-radius: 20px; font-family: monospace;
+    }
+
+    /* ── Panel ──────────────────────────────── */
+    .panel {
+      background: var(--bg-panel); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 18px; backdrop-filter: blur(12px);
+      transition: border-color var(--transition);
+    }
+    .panel:hover { border-color: var(--border-hover); }
+    .panel-header { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+    .panel-header h2 { font-size: 0.9rem; font-weight: 600; }
+    .panel-icon { font-size: 1rem; }
+    .badge {
+      font-size: 0.68rem; padding: 2px 10px; border-radius: 20px;
+      background: rgba(99,102,241,0.15); color: var(--accent); font-weight: 600; margin-left: auto;
+    }
+    .badge-success { background: rgba(34,197,94,0.15); color: var(--green); }
+    .badge-error { background: rgba(239,68,68,0.15); color: var(--red); }
+    .badge-warn { background: rgba(234,179,8,0.15); color: var(--yellow); }
+    .muted { color: var(--text-muted); font-size: 0.82rem; text-align: center; padding: 20px 0; }
+
+    /* ── Status Bar ─────────────────────────── */
+    .status-bar { margin-bottom: 16px; }
+    .progress-track { height: 5px; background: rgba(99,102,241,0.1); border-radius: 3px; overflow: hidden; margin-bottom: 5px; }
+    .progress-fill {
+      height: 100%; background: linear-gradient(90deg, #6366f1, #8b5cf6);
+      border-radius: 3px; transition: width 0.5s ease-out; box-shadow: 0 0 12px var(--accent-glow);
+    }
+    .progress-label { font-size: 0.72rem; color: var(--text-muted); text-align: right; margin-bottom: 10px; }
+    .agent-dots { display: flex; gap: 6px; flex-wrap: wrap; }
+    .agent-dot {
+      display: flex; align-items: center; gap: 4px; padding: 3px 9px;
+      border-radius: 20px; background: rgba(30,41,59,0.5); font-size: 0.68rem; color: var(--text-muted);
+    }
+    .agent-dot.done { background: rgba(34,197,94,0.12); color: var(--green); }
+    .agent-dot.active { background: rgba(99,102,241,0.2); color: var(--accent); animation: pulse 1.5s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+    .error-banner { color: var(--red); font-size: 0.8rem; margin: 8px 0; padding: 8px 12px; background: rgba(239,68,68,0.1); border-radius: 6px; }
+
+    /* ── Dashboard Grid ─────────────────────── */
+    .dashboard-grid { display: grid; grid-template-columns: 300px 1fr 360px; gap: 16px; align-items: start; }
+    .grid-col { display: flex; flex-direction: column; gap: 16px; }
+    @media (max-width: 1200px) { .dashboard-grid { grid-template-columns: 1fr 1fr; } .grid-col:last-child { grid-column: 1 / -1; } }
+    @media (max-width: 768px) { .dashboard-grid { grid-template-columns: 1fr; } }
+
+    /* ── Stats Grid ─────────────────────────── */
+    .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .stat-card {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-sm);
+      padding: 12px; text-align: center; transition: all var(--transition);
+    }
+    .stat-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .stat-icon { font-size: 1.2rem; margin-bottom: 2px; }
+    .stat-value { font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .stat-label { font-size: 0.62rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+
+    /* ── Events ─────────────────────────────── */
+    .event-list { max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+    .event-list::-webkit-scrollbar { width: 3px; }
+    .event-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+    .event-item {
+      display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+      background: var(--bg-card); border-radius: 6px; font-size: 0.78rem;
+    }
+    .event-item:hover { background: rgba(99,102,241,0.08); }
+    .event-time { font-family: monospace; font-size: 0.72rem; color: var(--accent); min-width: 40px; }
+    .event-type { font-weight: 600; min-width: 60px; }
+    .event-desc { color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* ── Zone Heatmap ───────────────────────── */
+    .zone-grid { display: flex; flex-direction: column; gap: 3px; }
+    .zone-row { display: flex; gap: 3px; align-items: center; }
+    .zone-row-label { font-size: 0.62rem; color: var(--text-muted); width: 30px; text-align: right; font-weight: 600; }
+    .zone-cell {
+      flex: 1; aspect-ratio: 1.6; display: flex; align-items: center; justify-content: center;
+      border-radius: 6px; border: 1px solid var(--border); transition: all var(--transition);
+    }
+    .zone-cell:hover { transform: scale(1.05); border-color: var(--accent); }
+    .zone-pct { font-size: 0.78rem; font-weight: 700; }
+    .zone-labels { display: flex; gap: 3px; margin-top: 2px; }
+    .zone-labels span { flex: 1; text-align: center; font-size: 0.58rem; color: var(--text-muted); font-weight: 600; }
+    .zone-labels span:first-child { width: 30px; flex: none; }
+    .flank-summary { display: flex; justify-content: space-around; font-size: 0.78rem; color: var(--text-secondary); margin-top: 10px; }
+
+    /* ── Prediction ─────────────────────────── */
+    .prediction-outcome {
+      display: flex; align-items: center; gap: 10px; margin-bottom: 14px; padding: 12px;
+      background: var(--bg-card); border-radius: var(--radius-sm);
+    }
+    .outcome-icon { font-size: 1.4rem; }
+    .outcome-label {
+      font-size: 1.15rem; font-weight: 800;
+      background: linear-gradient(135deg, #6366f1, #a78bfa);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .outcome-conf { margin-left: auto; font-size: 0.72rem; color: var(--text-muted); }
+    .pred-bars { display: flex; flex-direction: column; gap: 7px; }
+    .pred-row { display: flex; align-items: center; gap: 7px; }
+    .pred-icon { font-size: 0.85rem; width: 18px; }
+    .pred-label { font-size: 0.78rem; width: 35px; color: var(--text-secondary); }
+    .pred-track { flex: 1; height: 7px; background: rgba(30,41,59,0.6); border-radius: 4px; overflow: hidden; }
+    .pred-fill { height: 100%; border-radius: 4px; transition: width 0.8s ease-out; }
+    .pred-win { background: linear-gradient(90deg, #22c55e, #4ade80); }
+    .pred-draw { background: linear-gradient(90deg, #6366f1, #818cf8); }
+    .pred-loss { background: linear-gradient(90deg, #ef4444, #f87171); }
+    .pred-pct { font-size: 0.78rem; font-weight: 600; width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
+
+    /* ── Insights ────────────────────────────── */
+    .insights-list { display: flex; flex-direction: column; gap: 8px; max-height: 460px; overflow-y: auto; }
+    .insights-list::-webkit-scrollbar { width: 3px; }
+    .insights-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+    .insight-card {
+      padding: 12px; border-radius: var(--radius-sm); border-left: 3px solid var(--border);
+      background: var(--bg-card); transition: all var(--transition);
+    }
+    .insight-card:hover { transform: translateX(3px); }
+    .insight-critical { border-left-color: var(--red); }
+    .insight-high { border-left-color: var(--orange); }
+    .insight-medium { border-left-color: var(--yellow); }
+    .insight-low { border-left-color: var(--green); }
+    .insight-info { border-left-color: var(--accent); }
+    .insight-header { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+    .insight-title { font-weight: 600; font-size: 0.82rem; }
+    .insight-cat { margin-left: auto; font-size: 0.62rem; color: var(--text-muted); text-transform: uppercase; }
+    .insight-desc { font-size: 0.78rem; color: var(--text-secondary); line-height: 1.4; }
+    .insight-rec { font-size: 0.72rem; color: var(--accent); margin-top: 5px; font-style: italic; }
+
+    /* ── Copilot Chat ───────────────────────── */
+    .copilot-panel { display: flex; flex-direction: column; min-height: 480px; }
+    .chat-messages { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 6px 0; margin-bottom: 10px; max-height: 400px; }
+    .chat-messages::-webkit-scrollbar { width: 3px; }
+    .chat-messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+    .chat-msg { display: flex; flex-direction: column; }
+    .chat-user { align-items: flex-end; }
+    .chat-assistant { align-items: flex-start; }
+    .chat-bubble { max-width: 92%; padding: 9px 13px; border-radius: var(--radius-sm); font-size: 0.8rem; }
+    .chat-user .chat-bubble { background: linear-gradient(135deg, #6366f1, #7c3aed); color: white; border-bottom-right-radius: 2px; }
+    .chat-assistant .chat-bubble { background: var(--bg-card); border: 1px solid var(--border); border-bottom-left-radius: 2px; }
+    .chat-text { font-family: var(--font); white-space: pre-wrap; word-break: break-word; font-size: 0.8rem; line-height: 1.5; margin: 0; }
+    .chat-meta { display: block; font-size: 0.62rem; color: var(--text-muted); margin-top: 4px; }
+    .chat-suggestions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+    .suggestion-btn {
+      padding: 4px 11px; background: rgba(99,102,241,0.1); border: 1px solid rgba(99,102,241,0.2);
+      border-radius: 20px; color: var(--accent); font-size: 0.7rem; font-family: var(--font);
+      cursor: pointer; transition: all var(--transition);
+    }
+    .suggestion-btn:hover { background: rgba(99,102,241,0.2); border-color: var(--accent); }
+    .chat-input-row { display: flex; gap: 6px; }
+    .chat-input {
+      flex: 1; padding: 9px 12px; background: var(--bg-secondary); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); color: var(--text-primary); font-family: var(--font);
+      font-size: 0.82rem; outline: none;
+    }
+    .chat-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+    .chat-input:disabled { opacity: 0.5; }
+    .chat-send {
+      padding: 9px 16px; background: var(--accent); border: none; border-radius: var(--radius-sm);
+      color: white; font-family: var(--font); font-weight: 600; font-size: 0.82rem; cursor: pointer;
+    }
+    .chat-send:hover:not(:disabled) { background: #7c3aed; }
+    .chat-send:disabled { opacity: 0.4; cursor: not-allowed; }
+    .typing { color: var(--text-muted); animation: pulse 1s infinite; }
+
+    .app-footer { text-align: center; padding: 16px; color: var(--text-muted); font-size: 0.72rem; margin-top: 20px; }
+  </style>
+</head>
+<body>
+<div id="app" class="app"></div>
+
+<script>
+// ── API Client ──────────────────────────────────────────
+const API = '';
+
+async function apiPost(path, data) {
+  const r = await fetch(`${API}${path}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+  if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.detail || `HTTP ${r.status}`); }
+  return r.json();
+}
+
+async function apiGet(path) {
+  const r = await fetch(`${API}${path}`);
+  if (!r.ok) return null;
+  return r.json();
+}
+
+// ── State ───────────────────────────────────────────────
+const state = {
+  jobId: null, progress: 0, currentAgent: '', isComplete: false, error: null,
+  stats: null, events: null, insights: null, prediction: null, zones: null,
+  chatMessages: [{ role: 'assistant', text: '🤖 Hello! Ask me anything about the match after analysis completes.', suggestions: ['Who will win?', 'Show me the stats', 'What tactics are used?'] }],
+  chatLoading: false,
+};
+
+let ws = null;
+
+// ── Render ──────────────────────────────────────────────
+function h(tag, attrs, ...children) {
+  const el = document.createElement(tag);
+  if (attrs) Object.entries(attrs).forEach(([k, v]) => {
+    if (k === 'className') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2).toLowerCase(), v);
+    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+    else if (k === 'disabled') { if (v) el.setAttribute('disabled', ''); }
+    else el.setAttribute(k, v);
+  });
+  children.flat().forEach(c => {
+    if (c == null) return;
+    el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+  });
+  return el;
+}
+
+function render() {
+  const root = document.getElementById('app');
+  root.innerHTML = '';
+  root.appendChild(renderHeader());
+  if (state.error) root.appendChild(renderError());
+  if (state.jobId) root.appendChild(renderStatusBar());
+  root.appendChild(renderDashboard());
+  root.appendChild(h('footer', { className: 'app-footer' }, 'Multi-Agent System — 7 Agents • FastAPI • WebSocket • Real-time Dashboard'));
+}
+
+function renderHeader() {
+  const header = h('header', { className: 'app-header' },
+    h('div', { className: 'header-brand' },
+      h('span', { className: 'brand-icon' }, '🏟️'),
+      h('div', null,
+        h('h1', null, 'AI Tactical Analyst'),
+        h('p', { className: 'subtitle' }, 'FIFA 2026 World Cup Edition'),
+      ),
+    ),
+    h('div', { className: 'header-controls' },
+      h('input', { className: 'video-input', type: 'text', id: 'videoInput', value: 'data/match.mp4', placeholder: 'Video path...' }),
+      h('button', { className: 'analyze-btn', onClick: startAnalysis, disabled: state.jobId && !state.isComplete }, state.jobId && !state.isComplete ? '⏳ Processing...' : '▶ Analyze'),
+    ),
+  );
+  if (state.jobId) header.appendChild(h('span', { className: 'job-tag' }, `Job: ${state.jobId}`));
+  return header;
+}
+
+function renderError() {
+  return h('div', { className: 'error-banner' }, `⚠️ ${state.error}`);
+}
+
+function renderStatusBar() {
+  const agents = [
+    { key: 'perception', label: 'Perception', icon: '👁️', at: 25 },
+    { key: 'events', label: 'Events', icon: '📋', at: 40 },
+    { key: 'fusion', label: 'Fusion', icon: '🔗', at: 55 },
+    { key: 'reasoning', label: 'Reasoning', icon: '🧠', at: 70 },
+    { key: 'prediction', label: 'Prediction', icon: '🔮', at: 85 },
+    { key: 'memory', label: 'Memory', icon: '💾', at: 95 },
+    { key: 'complete', label: 'Done', icon: '✅', at: 100 },
+  ];
+  return h('div', { className: 'panel status-bar' },
+    h('div', { className: 'panel-header' },
+      h('span', { className: 'panel-icon' }, '⚡'), h('h2', null, 'Pipeline Status'),
+      state.isComplete ? h('span', { className: 'badge badge-success' }, 'Complete') : null,
+    ),
+    h('div', { className: 'progress-track' }, h('div', { className: 'progress-fill', style: { width: `${state.progress}%` } })),
+    h('div', { className: 'progress-label' }, `${Math.round(state.progress)}%`),
+    h('div', { className: 'agent-dots' },
+      ...agents.map(a => h('div', { className: `agent-dot ${state.progress >= a.at ? 'done' : ''} ${state.currentAgent === a.key ? 'active' : ''}` },
+        h('span', null, a.icon), h('span', null, a.label),
+      )),
+    ),
+  );
+}
+
+function renderDashboard() {
+  return h('div', { className: 'dashboard-grid' },
+    h('div', { className: 'grid-col' }, renderStats(), renderPrediction(), renderZones()),
+    h('div', { className: 'grid-col' }, renderInsights(), renderEvents()),
+    h('div', { className: 'grid-col' }, renderCopilot()),
+  );
+}
+
+// ── Stats ───────────────────────────────────────────────
+function renderStats() {
+  const s = state.stats;
+  if (!s) return h('div', { className: 'panel' }, h('p', { className: 'muted' }, 'Waiting for stats...'));
+  const cards = [
+    { icon: '🎞️', value: s.total_frames, label: 'Frames' },
+    { icon: '⚽', value: `${(s.ball_detection_rate * 100).toFixed(0)}%`, label: 'Ball Detection' },
+    { icon: '👥', value: s.avg_players_per_frame?.toFixed(1), label: 'Avg Players' },
+    { icon: '💨', value: `${s.ball_avg_velocity?.toFixed(0)} px/f`, label: 'Ball Velocity' },
+    { icon: '🚀', value: `${s.ball_max_velocity?.toFixed(0)} px/f`, label: 'Max Velocity' },
+    { icon: '↔️', value: `${s.player_spread?.toFixed(0)} px`, label: 'Spread' },
+    { icon: '📊', value: s.events_per_minute?.toFixed(1), label: 'Events/Min' },
+    { icon: '⬅️', value: `${s.ball_territory_left_pct?.toFixed(0)}%`, label: 'Territory L' },
+  ];
+  return h('div', { className: 'panel' },
+    h('div', { className: 'panel-header' }, h('span', { className: 'panel-icon' }, '📊'), h('h2', null, 'Match Statistics')),
+    h('div', { className: 'stats-grid' },
+      ...cards.map(c => h('div', { className: 'stat-card' },
+        h('div', { className: 'stat-icon' }, c.icon),
+        h('div', { className: 'stat-value' }, String(c.value)),
+        h('div', { className: 'stat-label' }, c.label),
+      )),
+    ),
+  );
+}
+
+// ── Events ──────────────────────────────────────────────
+function renderEvents() {
+  const e = state.events;
+  if (!e) return h('div', { className: 'panel' }, h('p', { className: 'muted' }, 'Waiting for events...'));
+  const icons = { pass: '🔄', shot: '⚽', possession_change: '🔀', ball_out: '↗️', interception: '🛡️' };
+  return h('div', { className: 'panel' },
+    h('div', { className: 'panel-header' }, h('span', { className: 'panel-icon' }, '📋'), h('h2', null, 'Event Timeline'), h('span', { className: 'badge' }, `${e.total_events}`)),
+    h('div', { className: 'event-list' },
+      ...e.events.map(ev => h('div', { className: 'event-item' },
+        h('span', null, icons[ev.event_type] || '❓'),
+        h('span', { className: 'event-time' }, `${ev.timestamp_sec.toFixed(1)}s`),
+        h('span', { className: 'event-type' }, ev.event_type),
+        h('span', { className: 'event-desc' }, ev.description),
+      )),
+    ),
+  );
+}
+
+// ── Zones ───────────────────────────────────────────────
+function renderZones() {
+  const z = state.zones;
+  if (!z) return h('div', { className: 'panel' }, h('p', { className: 'muted' }, 'Waiting for zones...'));
+  const rows = [['def_left','def_center','def_right'],['mid_left','mid_center','mid_right'],['atk_left','atk_center','atk_right']];
+  const labels = ['DEF','MID','ATK'];
+  const occ = z.zone_occupancy || {};
+  function heatColor(p) { const i = Math.min(p/40,1); return `rgba(99,102,241,${0.12+i*0.65})`; }
+  return h('div', { className: 'panel' },
+    h('div', { className: 'panel-header' }, h('span', { className: 'panel-icon' }, '🗺️'), h('h2', null, 'Zone Occupancy')),
+    h('div', { className: 'zone-grid' },
+      ...rows.map((row, ri) => h('div', { className: 'zone-row' },
+        h('div', { className: 'zone-row-label' }, labels[ri]),
+        ...row.map(zone => {
+          const p = occ[zone] || 0;
+          return h('div', { className: 'zone-cell', style: { background: heatColor(p) } }, h('span', { className: 'zone-pct' }, `${p.toFixed(0)}%`));
+        }),
+      )),
+      h('div', { className: 'zone-labels' }, h('span'), h('span', null, 'LEFT'), h('span', null, 'CENTER'), h('span', null, 'RIGHT')),
+    ),
+    h('div', { className: 'flank-summary' }, h('span', null, `⬅️ Left: ${z.flank_left_pct?.toFixed(0)}%`), h('span', null, `➡️ Right: ${z.flank_right_pct?.toFixed(0)}%`)),
+  );
+}
+
+// ── Prediction ──────────────────────────────────────────
+function renderPrediction() {
+  const p = state.prediction;
+  if (!p) return h('div', { className: 'panel' }, h('p', { className: 'muted' }, 'Waiting for prediction...'));
+  const icons = { win: '🏆', draw: '🤝', loss: '😞' };
+  const bars = [
+    { label: 'Win', value: p.win_probability, cls: 'pred-win', icon: '🏆' },
+    { label: 'Draw', value: p.draw_probability, cls: 'pred-draw', icon: '🤝' },
+    { label: 'Loss', value: p.loss_probability, cls: 'pred-loss', icon: '😞' },
+  ];
+  return h('div', { className: 'panel' },
+    h('div', { className: 'panel-header' }, h('span', { className: 'panel-icon' }, '🔮'), h('h2', null, 'Match Prediction'), h('span', { className: 'badge' }, p.model_name)),
+    h('div', { className: 'prediction-outcome' },
+      h('span', { className: 'outcome-icon' }, icons[p.predicted_outcome] || '❓'),
+      h('span', { className: 'outcome-label' }, p.predicted_outcome?.toUpperCase()),
+      h('span', { className: 'outcome-conf' }, `${(p.confidence*100).toFixed(0)}% confidence`),
+    ),
+    h('div', { className: 'pred-bars' },
+      ...bars.map(b => h('div', { className: 'pred-row' },
+        h('span', { className: 'pred-icon' }, b.icon),
+        h('span', { className: 'pred-label' }, b.label),
+        h('div', { className: 'pred-track' }, h('div', { className: `pred-fill ${b.cls}`, style: { width: `${b.value*100}%` } })),
+        h('span', { className: 'pred-pct' }, `${(b.value*100).toFixed(1)}%`),
+      )),
+    ),
+  );
+}
+
+// ── Insights ────────────────────────────────────────────
+function renderInsights() {
+  const ins = state.insights;
+  if (!ins) return h('div', { className: 'panel' }, h('p', { className: 'muted' }, 'Waiting for insights...'));
+  const pmap = { 1: { icon: '🔴', cls: 'critical' }, 2: { icon: '🟠', cls: 'high' }, 3: { icon: '🟡', cls: 'medium' }, 4: { icon: '🟢', cls: 'low' }, 5: { icon: 'ℹ️', cls: 'info' } };
+  return h('div', { className: 'panel' },
+    h('div', { className: 'panel-header' }, h('span', { className: 'panel-icon' }, '💡'), h('h2', null, 'Tactical Insights'), h('span', { className: 'badge' }, `${ins.total_insights}`)),
+    h('div', { className: 'insights-list' },
+      ...ins.insights.map(i => {
+        const s = pmap[i.priority] || pmap[5];
+        return h('div', { className: `insight-card insight-${s.cls}` },
+          h('div', { className: 'insight-header' }, h('span', null, s.icon), h('span', { className: 'insight-title' }, i.title), h('span', { className: 'insight-cat' }, i.category)),
+          h('p', { className: 'insight-desc' }, i.description),
+          i.recommendation ? h('p', { className: 'insight-rec' }, `💡 ${i.recommendation}`) : null,
+        );
+      }),
+    ),
+  );
+}
+
+// ── Copilot Chat ────────────────────────────────────────
+function renderCopilot() {
+  const panel = h('div', { className: 'panel copilot-panel' },
+    h('div', { className: 'panel-header' },
+      h('span', { className: 'panel-icon' }, '🤖'), h('h2', null, 'Copilot Chat'),
+      !state.isComplete ? h('span', { className: 'badge badge-warn' }, 'Processing...') : null,
+    ),
+  );
+  const msgs = h('div', { className: 'chat-messages', id: 'chatMessages' });
+  state.chatMessages.forEach(msg => {
+    const bubble = h('div', { className: `chat-msg chat-${msg.role}` },
+      h('div', { className: 'chat-bubble' },
+        h('pre', { className: 'chat-text' }, msg.text),
+        msg.intent ? h('span', { className: 'chat-meta' }, `Intent: ${msg.intent} (${(msg.confidence*100).toFixed(0)}%)`) : null,
+      ),
+    );
+    if (msg.suggestions?.length) {
+      const sugs = h('div', { className: 'chat-suggestions' });
+      msg.suggestions.forEach(s => sugs.appendChild(h('button', { className: 'suggestion-btn', onClick: () => sendChat(s) }, s)));
+      bubble.appendChild(sugs);
+    }
+    msgs.appendChild(bubble);
+  });
+  if (state.chatLoading) msgs.appendChild(h('div', { className: 'chat-msg chat-assistant' }, h('div', { className: 'chat-bubble' }, h('span', { className: 'typing' }, 'Thinking...'))));
+  panel.appendChild(msgs);
+
+  const inputRow = h('div', { className: 'chat-input-row' },
+    h('input', { className: 'chat-input', type: 'text', id: 'chatInput', placeholder: state.isComplete ? 'Ask about the match...' : 'Wait for analysis...', disabled: !state.isComplete || state.chatLoading }),
+    h('button', { className: 'chat-send', onClick: () => sendChat(document.getElementById('chatInput')?.value), disabled: !state.isComplete || state.chatLoading }, 'Send'),
+  );
+  panel.appendChild(inputRow);
+
+  // Scroll + Enter key after render
+  setTimeout(() => {
+    const m = document.getElementById('chatMessages');
+    if (m) m.scrollTop = m.scrollHeight;
+    const inp = document.getElementById('chatInput');
+    if (inp) inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); sendChat(inp.value); } };
+  }, 0);
+
+  return panel;
+}
+
+// ── Actions ─────────────────────────────────────────────
+async function startAnalysis() {
+  const videoPath = document.getElementById('videoInput')?.value || 'data/match.mp4';
+  state.error = null; state.stats = null; state.events = null; state.insights = null;
+  state.prediction = null; state.zones = null; state.isComplete = false; state.progress = 0;
+  state.chatMessages = [{ role: 'assistant', text: '🤖 Analysis started! I\'ll be ready to chat once it completes.', suggestions: [] }];
+  render();
+
+  try {
+    const res = await apiPost('/api/analyze', { video_path: videoPath });
+    state.jobId = res.job_id;
+    connectWebSocket(res.job_id);
+    render();
+  } catch (e) {
+    state.error = e.message;
+    render();
+  }
+}
+
+function connectWebSocket(jobId) {
+  if (ws) ws.close();
+  const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(`${protocol}//${location.host}/ws/stream/${jobId}`);
+  ws.onmessage = (e) => {
+    try {
+      const msg = JSON.parse(e.data);
+      if (msg.type === 'progress') { state.progress = msg.progress || 0; state.currentAgent = msg.agent || ''; }
+      else if (msg.type === 'complete') { state.progress = 100; state.isComplete = true; fetchAllData(jobId); }
+      else if (msg.type === 'error') { state.error = msg.message; }
+      render();
+    } catch (err) { console.error('WS parse error:', err); }
+  };
+}
+
+async function fetchAllData(jobId) {
+  const [s, e, i, p, z] = await Promise.all([
+    apiGet(`/api/jobs/${jobId}/stats`), apiGet(`/api/jobs/${jobId}/events`),
+    apiGet(`/api/jobs/${jobId}/insights`), apiGet(`/api/jobs/${jobId}/prediction`),
+    apiGet(`/api/jobs/${jobId}/zones`),
+  ]);
+  state.stats = s; state.events = e; state.insights = i; state.prediction = p; state.zones = z;
+  state.chatMessages.push({ role: 'assistant', text: '✅ Analysis complete! Ask me anything about the match.', suggestions: ['Who will win?', 'Show match stats', 'Key insights?'] });
+  render();
+}
+
+async function sendChat(query) {
+  if (!query?.trim() || !state.jobId || !state.isComplete) return;
+  state.chatMessages.push({ role: 'user', text: query.trim() });
+  state.chatLoading = true;
+  render();
+  const inp = document.getElementById('chatInput');
+  if (inp) inp.value = '';
+
+  try {
+    const res = await apiPost(`/api/jobs/${state.jobId}/copilot`, { query: query.trim() });
+    state.chatMessages.push({ role: 'assistant', text: res.response_text, intent: res.intent, confidence: res.confidence, suggestions: res.suggestions });
+  } catch (e) {
+    state.chatMessages.push({ role: 'assistant', text: `⚠️ Error: ${e.message}` });
+  }
+  state.chatLoading = false;
+  render();
+}
+
+// ── Init ────────────────────────────────────────────────
+render();
+</script>
+</body>
+</html>
